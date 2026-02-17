@@ -5,6 +5,12 @@ data:
         investing: "../data/raw/reddit/investing/r_investing_posts_3Y.jsonl"
         stocks: "../data/raw/reddit/stocks/r_stocks_posts_3Y.jsonl"
         wallstreetbets: "../data/raw/reddit/wallstreetbets/r_wallstreetbets_posts_3Y.jsonl"
+    yahoofinance:
+      GME: "../data/raw/yahoofinance/GME.csv"
+      AMC: "../data/raw/yahoofinance/AMC.csv"
+      TSLA: "../data/raw/yahoofinance/TSLA.csv"
+      SPY: "../data/raw/yahoofinance/SPY.csv"
+      AAPL: "../data/raw/yahoofinance/AAPL.csv"
   processed:
     reddit:
       posts:
@@ -39,3 +45,6 @@ stock_selection:
     aliases:
       - AAPL
       - Apple
+dates:
+  start: "2020-01-01"
+  end: "2023-01-01"
