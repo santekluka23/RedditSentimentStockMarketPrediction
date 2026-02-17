@@ -1,2 +1,11 @@
 venv
 .DS_Store
+
+# exlude data files due to size limitation
+/data
+
+# exclude Jupyter notebooks
+./*.ipynb
+
+# exclude ruff cache file
+*.ruff_cache

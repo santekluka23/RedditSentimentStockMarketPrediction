@@ -1,0 +1,41 @@
+data:
+  raw:
+    reddit:
+      posts:
+        investing: "../data/raw/reddit/investing/r_investing_posts_3Y.jsonl"
+        stocks: "../data/raw/reddit/stocks/r_stocks_posts_3Y.jsonl"
+        wallstreetbets: "../data/raw/reddit/wallstreetbets/r_wallstreetbets_posts_3Y.jsonl"
+  processed:
+    reddit:
+      posts:
+        engagement: "../data/processed/reddit/engagement.csv"
+        metadata: "../data/processed/reddit/metadata.csv"
+        sentiment: "../data/processed/reddit/sentiment.csv"
+        sentiment_predicted: "../data/processed/reddit/sentiment_predicted.csv"
+stock_selection:
+  GME:
+    name: "GameStop Corp."
+    aliases:
+      - GME
+      - GameStop
+  AMC:
+    name: "AMC Theatres"
+    aliases:
+      - AMC
+      - popcorn
+  TSLA:
+    name: "Tesla, Inc."
+    aliases:
+      - TSLA
+      - Tesla
+  SPY:
+    name: "SPDR S&P 500 ETF Trust"
+    aliases:
+      - SPY
+      - S&P
+      - SP500
+  AAPL:
+    name: "Apple Inc."
+    aliases:
+      - AAPL
+      - Apple
