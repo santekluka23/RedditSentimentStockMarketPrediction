@@ -6,3 +6,5 @@ venv
 /data
 # exclude ruff cache file
 *.ruff_cache
+# eclude models
+/models
