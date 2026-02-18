@@ -18,6 +18,13 @@ data:
         metadata: "../data/processed/reddit/metadata.csv"
         sentiment: "../data/processed/reddit/sentiment.csv"
         sentiment_predicted: "../data/processed/reddit/sentiment_predicted.csv"
+        FT_sentiment_predicted: "../data/processed/reddit/FT_sentiment_predicted.csv"
+        train: "../data/processed/reddit/train.csv"
+        test: "../data/processed/reddit/test.csv"
+model:
+  finbert:
+    name: "ProsusAI/finbert"
+    path: "../models/finbert_reddit"
 stock_selection:
   GME:
     name: "GameStop Corp."
