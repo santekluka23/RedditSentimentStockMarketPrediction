@@ -8,3 +8,5 @@ venv
 *.ruff_cache
 # eclude models
 /models
+# pycache
+__pycache__
