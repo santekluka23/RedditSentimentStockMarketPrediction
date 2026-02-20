@@ -23,6 +23,9 @@ def load_stock_data(
         progress=False
     )
 
+    if isinstance(df.columns, pd.MultiIndex):
+        df.columns = df.columns.droplevel(1)
+
     df.reset_index(inplace=True)
     df["Ticker"] = ticker
 
