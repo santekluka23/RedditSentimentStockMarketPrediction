@@ -15,20 +15,17 @@ def load_data(path: str) -> pd.DataFrame:
     return pd.read_csv(path)
 
 def load_yahoo_data(paths_dict: dict) -> pd.DataFrame:
-    """Load and combine multiple Yahoo Finance CSV files.
-    Args:
-        paths_dict (dict): A dictionary where keys are identifiers and values are file paths.
-    Returns:
-        pd.DataFrame: The combined DataFrame.
-    """
     dfs = []
     for _, path in paths_dict.items():
         df = pd.read_csv(
             path,
             parse_dates=["Date"]
         )
+        df = df.rename(columns={
+            "Date": "date",
+            "Ticker": "ticker"
+        })
         dfs.append(df)
-
     combined_df = pd.concat(dfs, ignore_index=True)
     return combined_df
 
@@ -341,16 +338,12 @@ def combine_yahoo_data(
     df_sentiment: pd.DataFrame,
     df_yahoo: pd.DataFrame
 ) -> pd.DataFrame:
+
     df_sentiment = df_sentiment.copy()
     df_yahoo = df_yahoo.copy()
 
     df_sentiment["date"] = pd.to_datetime(df_sentiment["date"])
-    df_yahoo["Date"] = pd.to_datetime(df_yahoo["Date"])
-
-    df_yahoo = df_yahoo.rename(columns={
-        "Date": "date",
-        "Ticker": "ticker"
-    })
+    df_yahoo["date"] = pd.to_datetime(df_yahoo["date"])
 
     df_sentiment = df_sentiment.sort_values(["ticker", "date"])
     df_yahoo = df_yahoo.sort_values(["ticker", "date"])
@@ -362,7 +355,6 @@ def combine_yahoo_data(
     )
 
     return df
-
 def create_forward_returns(
     df: pd.DataFrame,
     horizons=(1, 3, 7, 14, 30)
@@ -499,16 +491,18 @@ def main()->None:
     df_merged = merge_reddit_data(df_sentiment, df_metadata, df_engagement)
     df_features = compute_post_features(df_merged)
     df_daily = aggregate_daily(df_features)
-    trading_dates = pd.to_datetime(df_yahoo["Date"]).sort_values().unique()
+    trading_dates = pd.to_datetime(df_yahoo["date"]).sort_values().unique()
     df_daily = fill_missing_dates(df_daily, trading_dates)
     df_rolling = compute_rolling_signals(df_daily)
     df_decay = compute_decay_signals(df_rolling)
     df_decay_long = compute_long_memory_decay(df_decay)
     df_momentum = compute_sentiment_momentum(df_decay_long)
-    df_combined = combine_yahoo_data(df_momentum, df_yahoo)
-    df_with_past = compute_past_returns(df_combined)
-    df_with_vol = compute_volatility(df_with_past)
-    df_final = create_forward_returns(df_with_vol)
+    df_yahoo = create_forward_returns(df_yahoo)
+    
+
+    df_yahoo = compute_past_returns(df_yahoo)
+    df_yahoo = compute_volatility(df_yahoo)
+    df_final = combine_yahoo_data(df_momentum, df_yahoo)
     df_final = select_final_columns(df_final)
     
     df_final.to_csv(
