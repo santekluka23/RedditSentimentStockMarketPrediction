@@ -21,10 +21,21 @@ data:
         FT_sentiment_predicted: "../data/processed/reddit/FT_sentiment_predicted.csv"
         train: "../data/processed/reddit/train.csv"
         test: "../data/processed/reddit/test.csv"
+    sentiment: "../data/processed/sentiment_features_v1.csv"
+  final_predictions:
+    baseline_linear_regression: "../data/final_predictions/baseline_linear_regression.csv"
+    baseline_lightgbm: "../data/final_predictions/baseline_lightgbm.csv"
+    sentiment_linear_regression: "../data/final_predictions/sentiment_linear_regression.csv"
+    sentiment_lightgbm: "../data/final_predictions/sentiment_lightgbm.csv"
 model:
   finbert:
     name: "ProsusAI/finbert"
     path: "../models/finbert_reddit"
+  baselines:
+    linear_regression: "../models/sentiment/baseline_linear_regression.pkl"
+    lightgbm: "../models/sentiment/baseline_lightgbm.pkl"
+    sentiment_linear_regression: "../models/sentiment/sentiment_linear_regression.pkl"
+    sentiment_lightgbm: "../models/sentiment/sentiment_lightgbm.pkl"
 stock_selection:
   GME:
     name: "GameStop Corp."
