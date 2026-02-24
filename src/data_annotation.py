@@ -1,26 +1,31 @@
 import yaml
 import pandas as pd
 import json
-from openai import OpenAI
+from openai import OpenAI, api_key
 import pandas as pd
 import json
 from openai import OpenAI
 import pandas as pd
 import json
 from openai import OpenAI
+from dotenv import load_dotenv
+import os
 
+load_dotenv()
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
 def label_training_data(df: pd.DataFrame) -> pd.DataFrame:
     """Label financial sentiment using GPT-4.1-mini with regards to the ticker column.
     Args:
         df (pd.DataFrame): DataFrame containing 'ticker' and 'text' columns to
         be labeled for sentiment.
+        api_key (str): OpenAI API key for authentication.
     Returns:
         pd.DataFrame: The input DataFrame with an additional 'label' column containing
         the sentiment labels ('positive', 'negative', 'neutral') assigned by GPT-4.1-mini.
     """
     # provide correct API key as an argument
-    client = OpenAI()
+    client = OpenAI(api_key=OPENAI_API_KEY)
     batch_size = 50
     labels = {}
 
@@ -87,6 +92,7 @@ def main()->None:
     PATH_TEST = config["data"]["processed"]["reddit"]["posts"]["test"]
     PATH_METADATA = config["data"]["processed"]["reddit"]["posts"]["metadata"]
     PATH_SENTIMENT = config["data"]["processed"]["reddit"]["posts"]["sentiment"]
+    API_KEY = config["openai_api_key"]
 
     create_train_set(PATH_TRAIN, PATH_TEST, PATH_SENTIMENT, PATH_METADATA)
 

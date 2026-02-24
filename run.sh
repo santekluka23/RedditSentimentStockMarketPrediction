@@ -17,6 +17,18 @@ echo "Creating virtual environment..."
 python3 -m venv "$VENV_DIR"
 fi
 
+# check for .env file
+if [ ! -f ".env" ]; then
+echo "ERROR: .env file not found"d 
+echo "Please create .env file with OPENAI_API_KEY"
+exit 1
+fi
+
+# load environment variables safely
+set -a
+source .env
+set +a
+
 # activate virtual environment
 source "$VENV_DIR/bin/activate"
 

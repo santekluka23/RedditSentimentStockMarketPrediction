@@ -17,3 +17,4 @@ statsmodels>=0.14
 nbconvert>=7.0
 notebook>=7.0
 ipykernel>=6.0
+python-dotenv>=1.0
