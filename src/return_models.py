@@ -251,13 +251,19 @@ def main():
                 X_test_full_enc
             )
         )
+    
 
         tscv = TimeSeriesSplit(n_splits=5)
+        unique_dates = train_df["date"].sort_values().unique()
 
-        cv_results = []
-        for fold, (train_idx, val_idx) in enumerate(tscv.split(train_df)):
-            fold_train_df = train_df.iloc[train_idx]
-            fold_val_df = train_df.iloc[val_idx]
+        cv_predictions_storage = []
+        for fold, (train_date_idx, val_date_idx) in enumerate(tscv.split(unique_dates)):
+
+            train_dates = unique_dates[train_date_idx]
+            val_dates   = unique_dates[val_date_idx]
+
+            fold_train_df = train_df[train_df["date"].isin(train_dates)]
+            fold_val_df   = train_df[train_df["date"].isin(val_dates)]
 
             X_fold_train_baseline = fold_train_df[baseline_features]
             X_fold_val_baseline   = fold_val_df[baseline_features]
@@ -307,6 +313,23 @@ def main():
                 X_fold_val_baseline_scaled
             )
 
+            cv_predictions_storage.append(pd.DataFrame({
+
+                "date": fold_val_df["date"].values,
+                "ticker": fold_val_df["ticker"].values,
+                "subreddit": fold_val_df["subreddit"].values,
+
+                "actual": y_fold_val.values,
+                "predicted": y_fold_pred_baseline,
+
+                "model": "Linear",
+                "features": "Baseline",
+
+                "fold": fold,
+                "target": target
+
+            }))
+
 
             lr_full = LinearRegression()
             lr_full.fit(
@@ -317,26 +340,21 @@ def main():
                 X_fold_val_full_scaled
             )
 
+            cv_predictions_storage.append(pd.DataFrame({
+                "date": fold_val_df["date"].values,
+                "ticker": fold_val_df["ticker"].values,
+                "subreddit": fold_val_df["subreddit"].values,
 
-            # R2
-            r2_baseline = r2_score(y_fold_val, y_fold_pred_baseline)
-            r2_full = r2_score(y_fold_val, y_fold_pred_full)
+                "actual": y_fold_val.values,
+                "predicted": y_fold_pred_full,
 
+                "model": "Linear",
+                "features": "Sentiment",
 
-            # RMSE
-            rmse_baseline = np.sqrt(mean_squared_error(y_fold_val, y_fold_pred_baseline))
-            rmse_full = np.sqrt(mean_squared_error(y_fold_val, y_fold_pred_full))
+                "fold": fold,
+                "target": target
 
-
-            # Directional Accuracy
-            da_baseline = np.mean(
-                np.sign(y_fold_val) == np.sign(y_fold_pred_baseline)
-            )
-
-            da_full = np.mean(
-                np.sign(y_fold_val) == np.sign(y_fold_pred_full)
-            )
-
+            }))
 
            
 
@@ -362,7 +380,22 @@ def main():
             y_fold_pred_lgb_baseline = lgb_baseline.predict(
                 X_fold_val_baseline_enc
             )
+            cv_predictions_storage.append(pd.DataFrame({
 
+                "date": fold_val_df["date"].values,
+                "ticker": fold_val_df["ticker"].values,
+                "subreddit": fold_val_df["subreddit"].values,
+
+                "actual": y_fold_val.values,
+                "predicted": y_fold_pred_lgb_baseline,
+
+                "model": "LightGBM",
+                "features": "Baseline",
+
+                "fold": fold,
+                "target": target
+
+            }))
             
 
 
@@ -389,6 +422,23 @@ def main():
                 X_fold_val_full_enc
             )
 
+            cv_predictions_storage.append(pd.DataFrame({
+
+                "date": fold_val_df["date"].values,
+                "ticker": fold_val_df["ticker"].values,
+                "subreddit": fold_val_df["subreddit"].values,
+
+                "actual": y_fold_val.values,
+                "predicted": y_fold_pred_lgb_full,
+
+                "model": "LightGBM",
+                "features": "Sentiment",
+
+                "fold": fold,
+                "target": target
+
+            }))
+
             # R2
             lgb_r2_baseline = r2_score(y_fold_val, y_fold_pred_lgb_baseline)
             lgb_r2_full = r2_score(y_fold_val, y_fold_pred_lgb_full)
@@ -406,61 +456,13 @@ def main():
                 np.sign(y_fold_val) == np.sign(y_fold_pred_lgb_full)
             )
 
+        cv_predictions_df = pd.concat(cv_predictions_storage, ignore_index=True)
 
-            # Store Linear Regression results
-            cv_results.append({
-                "fold": fold,
-                "model": "Linear",
-                "features": "Baseline",
-                "R2": r2_baseline,
-                "RMSE": rmse_baseline,
-                "DA": da_baseline
-            })
-
-            cv_results.append({
-                "fold": fold,
-                "model": "Linear",
-                "features": "Sentiment",
-                "R2": r2_full,
-                "RMSE": rmse_full,
-                "DA": da_full
-            })
-
-
-            # Store LightGBM results
-            cv_results.append({
-                "fold": fold,
-                "model": "LightGBM",
-                "features": "Baseline",
-                "R2": lgb_r2_baseline,
-                "RMSE": lgb_rmse_baseline,
-                "DA": lgb_da_baseline
-            })
-
-            cv_results.append({
-                "fold": fold,
-                "model": "LightGBM",
-                "features": "Sentiment",
-                "R2": lgb_r2_full,
-                "RMSE": lgb_rmse_full,
-                "DA": lgb_da_full
-            })
-
-        results_df = pd.DataFrame(cv_results)
-
-        summary = results_df.groupby(["model", "features"]).agg(
-            DA_mean=("DA", "mean"),
-            DA_std=("DA", "std"),
-            RMSE_mean=("RMSE", "mean"),
-            RMSE_std=("RMSE", "std"),
-            R2_mean=("R2", "mean"),
-            R2_std=("R2", "std"),
-        ).reset_index()
-
-        summary.to_csv(
-            os.path.join(CV_DIR, f"{target}_cv_summary.csv"),
+        cv_predictions_df.to_csv(
+            os.path.join(CV_DIR, f"{target}_cv_predictions.csv"),
             index=False
         )
+
         
         # =====================================
         # FINAL MODEL — TRAIN ON FULL TRAIN DATA
@@ -561,7 +563,7 @@ def main():
     final_predictions = final_predictions.sort_values(["date", "ticker"])
 
     final_predictions.to_csv(
-        os.path.join(CV_DIR, "test_set_predictions.csv"),
+        os.path.join(CV_DIR, "../test_set_predictions.csv"),
         index=False
     )
 
