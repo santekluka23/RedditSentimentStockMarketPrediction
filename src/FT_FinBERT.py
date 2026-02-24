@@ -8,7 +8,7 @@ from transformers import (
     Trainer,
     TrainingArguments
 )
-from FinBERT import preprocess, normalize_aliases
+from FinBERT import preprocess
 from torch.utils.data import DataLoader
 
 

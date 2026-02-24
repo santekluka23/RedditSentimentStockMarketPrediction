@@ -1,4 +1,3 @@
-"""This script is designed to read processed post data from CSV file, and based on post title and body, using FinBERT model, predict the sentiment of a certain post."""
 import re
 import pandas as pd
 import yaml

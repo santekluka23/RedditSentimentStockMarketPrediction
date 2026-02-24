@@ -1,6 +1,3 @@
-"""Script that combines various sentiment variables, including engagement, agreggates the data and produces final table representing stock sentiment.
-Additionally, data is combined with Yahoo finance data, and the final table is saved to the processed data folder."""
-
 import yaml
 import pandas as pd
 import numpy as np
@@ -15,6 +12,14 @@ def load_data(path: str) -> pd.DataFrame:
     return pd.read_csv(path)
 
 def load_yahoo_data(paths_dict: dict) -> pd.DataFrame:
+    """Load and combine Yahoo Finance data from multiple CSV files.
+    Args:
+        paths_dict (dict): A dictionary where keys are ticker symbols and values are file paths to
+                            the corresponding CSV files.
+    Returns:
+        pd.DataFrame: A combined DataFrame containing data from all the specified CSV files.
+    """
+
     dfs = []
     for _, path in paths_dict.items():
         df = pd.read_csv(
@@ -63,6 +68,13 @@ def merge_reddit_data(
     return df_merged
 
 def compute_post_features(df: pd.DataFrame) -> pd.DataFrame:
+    """Compute features for each Reddit post, including sentiment score, engagement weight, and confidence.
+    Args:
+        df (pd.DataFrame): DataFrame containing merged Reddit data with sentiment, metadata, and
+                            engagement.
+    Returns:
+        pd.DataFrame: DataFrame with computed features for each post.
+    """
     df = df.copy()
     df["created_dt"] = pd.to_datetime(df["created_dt"], errors="coerce")
     df = df.dropna(subset=["created_dt"])
@@ -91,6 +103,13 @@ def compute_post_features(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 def aggregate_daily(df: pd.DataFrame) -> pd.DataFrame:
+    """Aggregate post-level data to daily level by ticker and subreddit, computing various sentiment and engagement metrics.
+    Args:
+        df (pd.DataFrame): DataFrame containing post-level features.
+    Returns:
+        pd.DataFrame: DataFrame aggregated at daily level with computed metrics.
+    """
+
     df = df.copy()
     sub = (
         df.groupby(
@@ -151,6 +170,13 @@ def fill_missing_dates(
     df: pd.DataFrame,
     trading_dates: pd.Series
 ) -> pd.DataFrame:
+    """Fill missing dates in the DataFrame for each ticker and subreddit combination.
+    Args:
+        df (pd.DataFrame): DataFrame containing daily-level features.
+        trading_dates (pd.Series): Series of trading dates to ensure all dates are represented.
+    Returns:
+        pd.DataFrame: DataFrame with missing dates filled and appropriate columns filled with zeros.
+    """
     df = df.copy()
     df = df.sort_values(["ticker", "subreddit", "date"])
 
@@ -197,6 +223,17 @@ def compute_rolling_signals(
     windows=(1, 3, 7, 14, 30),
     min_periods=1
 ) -> pd.DataFrame:
+    """Compute rolling mean and std signals for sentiment and engagement features.
+    Args:
+        daily (pd.DataFrame): DataFrame containing daily-level features.
+        windows (tuple): A tuple of window sizes (in days) for which to compute rolling
+                         signals.
+        min_periods (int): Minimum number of observations required to compute the rolling
+                           statistic. Defaults to 1.
+    Returns:
+        pd.DataFrame: DataFrame with additional columns for rolling mean and std signals.
+    """
+
     daily = daily.copy()
     daily = daily.sort_values(
         ["ticker", "subreddit", "date"]
@@ -270,6 +307,13 @@ def compute_decay_signals(
     daily: pd.DataFrame,
     spans=(3, 7, 14, 30)
 ) -> pd.DataFrame:
+    """Compute exponentially weighted moving average (EWMA) signals for sentiment and engagement features.
+    Args:
+        daily (pd.DataFrame): DataFrame containing daily-level features.
+        spans (tuple): A tuple of span values (in days) for which to compute EWMA signals.
+    Returns:
+        pd.DataFrame: DataFrame with additional columns for EWMA signals.
+    """
     daily = daily.copy()
     daily = daily.sort_values(
         ["ticker", "subreddit", "date"]
@@ -304,6 +348,12 @@ def compute_long_memory_decay(
     daily: pd.DataFrame,
     spans=(60, 120, 250)
 ) -> pd.DataFrame:
+    """Compute long-memory decay signals using exponentially weighted moving average (EWMA) for sentiment and engagement features.
+    Args:
+        daily (pd.DataFrame): DataFrame containing daily-level features.
+        spans (tuple): A tuple of span values (in days) for which to compute long-memory decay signals.
+    Returns:
+        pd.DataFrame: DataFrame with additional columns for long-memory decay signals."""
     daily = daily.copy()
     daily = daily.sort_values(
         ["ticker", "subreddit", "date"]
@@ -338,7 +388,13 @@ def combine_yahoo_data(
     df_sentiment: pd.DataFrame,
     df_yahoo: pd.DataFrame
 ) -> pd.DataFrame:
-
+    """Combine sentiment data with Yahoo Finance data.
+    Args:
+        df_sentiment (pd.DataFrame): DataFrame containing sentiment data.
+        df_yahoo (pd.DataFrame): DataFrame containing Yahoo Finance data.
+    Returns:
+        pd.DataFrame: DataFrame with combined sentiment and Yahoo Finance data.
+    """
     df_sentiment = df_sentiment.copy()
     df_yahoo = df_yahoo.copy()
 
@@ -355,10 +411,18 @@ def combine_yahoo_data(
     )
 
     return df
+    
 def create_forward_returns(
     df: pd.DataFrame,
     horizons=(1, 3, 7, 14, 30)
 ) -> pd.DataFrame:
+    """Create forward returns for given horizons.
+    Args:
+        df (pd.DataFrame): DataFrame containing stock price data.
+        horizons (tuple): A tuple of horizon values (in days) for which to compute forward returns.
+    Returns:
+        pd.DataFrame: DataFrame with additional columns for forward returns.
+    """
     df = df.copy()
     df = df.sort_values(["ticker", "date"])
     df["Adj Close"] = pd.to_numeric(df["Adj Close"], errors="coerce")
@@ -374,6 +438,14 @@ def compute_sentiment_momentum(
     df: pd.DataFrame,
     horizons=(1, 3, 7, 14, 30)
 ) -> pd.DataFrame:
+    """Compute sentiment and engagement momentum features for given horizons.
+    Args:
+        df (pd.DataFrame): DataFrame containing daily-level
+                            sentiment and engagement features.
+        horizons (tuple): A tuple of horizon values (in days) for which to compute momentum features.
+    Returns:
+        pd.DataFrame: DataFrame with additional columns for sentiment and engagement momentum features.
+    """
     df = df.copy()
     df = df.sort_values(["ticker", "subreddit", "date"])
 
@@ -395,6 +467,14 @@ def compute_past_returns(
     df: pd.DataFrame,
     horizons=(1, 3, 7, 14, 30)
 ) -> pd.DataFrame:
+    """Compute past returns for given horizons.
+    Args:
+        df (pd.DataFrame): DataFrame containing stock price data.
+        horizons (tuple): A tuple of horizon values (in days) for which to compute past returns.
+    Returns:
+        pd.DataFrame: DataFrame with additional columns for past returns.
+    """
+
     df = df.copy()
     df = df.sort_values(["ticker", "date"])
     df["Adj Close"] = pd.to_numeric(
@@ -413,6 +493,14 @@ def compute_volatility(
     df: pd.DataFrame,
     windows=(3, 7, 14, 30)
 ) -> pd.DataFrame:
+    """Compute volatility features using rolling standard deviation of daily returns for given windows.
+    Args:
+        df (pd.DataFrame): DataFrame containing stock price data.
+        windows (tuple): A tuple of window sizes (in days) for which to compute volatility features.
+    Returns:
+        pd.DataFrame: DataFrame with additional columns for volatility features.
+    """
+
     df = df.copy()
     df = df.sort_values(["ticker", "date"])
     df["Adj Close"] = pd.to_numeric(
@@ -439,6 +527,13 @@ def compute_volatility(
 def select_final_columns(
     df: pd.DataFrame
 ) -> pd.DataFrame:
+    """Select and reorder the final columns for the output DataFrame.
+    Args:
+        df (pd.DataFrame): DataFrame containing all computed features and target variables.
+    Returns:
+        pd.DataFrame: DataFrame with selected and reordered columns for final output.
+    """
+
     df = df.copy()
     cols_to_keep = [
         # identifiers
@@ -483,6 +578,7 @@ def main()->None:
     PATH_METADATA = config["data"]["processed"]["reddit"]["posts"]["metadata"]
     PATH_ENGAGEMENT = config["data"]["processed"]["reddit"]["posts"]["engagement"]
     PATH_YAHOO = config["data"]["raw"]["yahoofinance"]
+    PATH_SENTIMENT = config["data"]["processed"]["sentiment"]
 
     df_sentiment = load_data(PATH_SENTIMENT)
     df_metadata = load_data(PATH_METADATA)
@@ -504,7 +600,6 @@ def main()->None:
     df_yahoo = compute_volatility(df_yahoo)
     df_final = combine_yahoo_data(df_momentum, df_yahoo)
     df_final = select_final_columns(df_final)
-    
     df_final.to_csv(
         "../data/processed/sentiment_features_v1.csv",
         index=False,

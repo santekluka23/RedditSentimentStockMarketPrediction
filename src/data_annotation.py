@@ -1,12 +1,6 @@
 import yaml
 import pandas as pd
 import json
-from openai import OpenAI, api_key
-import pandas as pd
-import json
-from openai import OpenAI
-import pandas as pd
-import json
 from openai import OpenAI
 from dotenv import load_dotenv
 import os
@@ -92,7 +86,6 @@ def main()->None:
     PATH_TEST = config["data"]["processed"]["reddit"]["posts"]["test"]
     PATH_METADATA = config["data"]["processed"]["reddit"]["posts"]["metadata"]
     PATH_SENTIMENT = config["data"]["processed"]["reddit"]["posts"]["sentiment"]
-    API_KEY = config["openai_api_key"]
 
     create_train_set(PATH_TRAIN, PATH_TEST, PATH_SENTIMENT, PATH_METADATA)
 

@@ -10,7 +10,6 @@ def load_stock_data(
 ) -> pd.DataFrame:
     """
     Download stock data for a single ticker.
-
     Returns:
         pd.DataFrame
     """
@@ -63,6 +62,11 @@ def save_all_stocks(stock_data: dict,
                     stock_paths: dict) -> None:
     """
     Save using exact YAML paths.
+    Args:
+        stock_data (dict): dict[ticker] = DataFrame
+        stock_paths (dict): config["data"]["raw"]["yahoofinance"]
+    Returns:
+        None
     """
 
     for ticker, df in stock_data.items():
