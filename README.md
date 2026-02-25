@@ -53,8 +53,6 @@ data/raw/reddit/stocks/r_stocks_posts_3Y.jsonl
 data/raw/reddit/investing/r_investing_posts_3Y.jsonl
 ```
 
-Ensure naming matches structure in `config.yaml`.
-
 **Important requirements:**
 
 * Files **must be in `.jsonl` (JSON Lines) format**
