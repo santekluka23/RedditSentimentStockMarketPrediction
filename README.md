@@ -48,10 +48,12 @@ data/raw/reddit/<subreddit_name>/<file_name>.jsonl
 For example:
 
 ```
-data/raw/reddit/wallstreetbets/wallstreetbets_2020.jsonl
-data/raw/reddit/stocks/stocks_2021.jsonl
-data/raw/reddit/investing/investing_2022.jsonl
+data/raw/reddit/wallstreetbets/r_wallstreetbets_posts_3Y.jsonl
+data/raw/reddit/stocks/r_stocks_posts_3Y.jsonl
+data/raw/reddit/investing/r_investing_posts_3Y.jsonl
 ```
+
+Ensure naming matches structure in `config.yaml`.
 
 **Important requirements:**
 
