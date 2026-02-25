@@ -1,31 +1,33 @@
 import yaml
 import pandas as pd
-import numpy as np
 import os
 from sklearn.preprocessing import OneHotEncoder
 from sklearn.linear_model import LinearRegression
 from sklearn.preprocessing import StandardScaler
-from sklearn.pipeline import Pipeline
 from sklearn.model_selection import TimeSeriesSplit
-from sklearn.metrics import mean_squared_error, r2_score
 import lightgbm as lgb
 from functools import reduce
 
 
-
-def resolve(path):
-    return os.path.abspath(os.path.join(BASE_DIR, path))
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-CV_DIR = resolve("../data/final_predictions/CV")
-os.makedirs(CV_DIR, exist_ok=True)
-
 def load_data(path):
-    df = pd.read_csv(resolve(path))
+    """Load the data from the given path.
+    Args:
+        path (str): The path to the CSV file.
+    Returns:
+        pd.DataFrame: The loaded data."""
+    
+    df = pd.read_csv(path)
     df["date"] = pd.to_datetime(df["date"])
     df = df.sort_values(["date", "ticker"])
     return df
 
 def add_calendar_features(df):
+    """Add calendar features to the DataFrame.
+    Args:
+        df (pd.DataFrame): The input DataFrame with a 'date' column.
+    Returns:
+        pd.DataFrame: The DataFrame with added calendar features."""
+    
     df["day_of_week"] = df["date"].dt.dayofweek
     df["month"] = df["date"].dt.month
     df["year"] = df["date"].dt.year
@@ -38,30 +40,34 @@ def time_series_train_test_split(
     target: str,
     test_size: float = 0.2
 ):
-    # ensure sorted
+    """Split the DataFrame into training and testing sets based on time.
+    Args:
+        df (pd.DataFrame): The input DataFrame with a 'date' column.
+        baseline_features (list): List of baseline feature column names.
+        full_features (list): List of full feature column names.
+        target (str): The target column name.
+        test_size (float): The proportion of the dataset to include in the test split.
+    Returns:
+        dict: A dictionary containing the training and testing sets for features and target.
+    """
+
     df = df.sort_values("date").reset_index(drop=True)
 
-    # unique sorted dates
     unique_dates = df["date"].unique()
-
-    # split point
     split_idx = int(len(unique_dates) * (1 - test_size))
 
     train_dates = unique_dates[:split_idx]
     test_dates = unique_dates[split_idx:]
 
-    # split dataframe
     train_df = df[df["date"].isin(train_dates)].copy()
     test_df = df[df["date"].isin(test_dates)].copy()
 
-    # create feature matrices
     X_train_baseline = train_df[baseline_features]
     X_test_baseline = test_df[baseline_features]
 
     X_train_full = train_df[full_features]
     X_test_full = test_df[full_features]
 
-    # targets
     y_train = train_df[target]
     y_test = test_df[target]
 
@@ -76,26 +82,29 @@ def time_series_train_test_split(
         "test_df": test_df,
     }
 
-
-
 def one_hot_encode_train_test(
     X_train: pd.DataFrame,
     X_test: pd.DataFrame,
     categorical_cols: list
 ):
+    """One-hot encode the categorical columns in the training and testing sets.
+    Args:
+        X_train (pd.DataFrame): The training feature set.
+        X_test (pd.DataFrame): The testing feature set.
+        categorical_cols (list): List of categorical column names.
+    Returns:
+        tuple: A tuple containing the transformed training and testing sets, and the encoder.
+    """
+
     encoder = OneHotEncoder(
         handle_unknown="ignore",
         sparse_output=False
     )
 
-    # Fit on train
     encoder.fit(X_train[categorical_cols])
 
-    # Transform both
     train_encoded = encoder.transform(X_train[categorical_cols])
     test_encoded = encoder.transform(X_test[categorical_cols])
-
-    # Convert to DataFrame
     encoded_cols = encoder.get_feature_names_out(categorical_cols)
 
     train_encoded_df = pd.DataFrame(
@@ -110,18 +119,23 @@ def one_hot_encode_train_test(
         index=X_test.index
     )
 
-    # Drop original categorical columns and concat encoded
     X_train_num = X_train.drop(columns=categorical_cols)
     X_test_num = X_test.drop(columns=categorical_cols)
 
     X_train_final = pd.concat([X_train_num, train_encoded_df], axis=1)
     X_test_final = pd.concat([X_test_num, test_encoded_df], axis=1)
 
-    return X_train_final, X_test_final, encoder
+    return X_train_final, X_test_final
 
 
 
 def exclude_all(df):
+    """Exclude rows where the subreddit is 'ALL'.
+    Args:
+        df (pd.DataFrame): The input DataFrame with a 'subreddit' column.
+    Returns:
+        pd.DataFrame: The DataFrame with rows where 'subreddit' is 'ALL' excluded."""
+    
     return df[(df["subreddit"] != "ALL")]
 
 
@@ -129,13 +143,16 @@ def scale_train_test(
     X_train: pd.DataFrame,
     X_test: pd.DataFrame
 ):
-
+    """Scale the training and testing sets using StandardScaler.
+    Args:
+        X_train (pd.DataFrame): The training feature set.
+        X_test (pd.DataFrame): The testing feature set.
+    Returns:
+        tuple: A tuple containing the scaled training and testing sets, and the scaler."""
+    
     scaler = StandardScaler()
-
-    # fit on train
     scaler.fit(X_train)
 
-    # transform both
     X_train_scaled = pd.DataFrame(
         scaler.transform(X_train),
         columns=X_train.columns,
@@ -148,16 +165,20 @@ def scale_train_test(
         index=X_test.index
     )
 
-    return X_train_scaled, X_test_scaled, scaler
+    return X_train_scaled, X_test_scaled
 
 def main():
-
-    with open(resolve("../config.yaml")) as f:
+    with open("../config.yaml", "r") as f:
         config = yaml.safe_load(f)
 
-    df = load_data(config["data"]["processed"]["sentiment"])
+    PATH_INPUT = config["data"]["processed"]["sentiment"]
+    PATH_TEST = config["data"]["final_predictions"]["test"]
+    PATH_CV = config["data"]["final_predictions"]["CV"]
+
+    df = load_data(PATH_INPUT)
     df = add_calendar_features(df)
     df = exclude_all(df)
+    df = df.dropna()
 
     meta_features = ["ticker", "subreddit", "day_of_week", "month", "year"]
 
@@ -200,10 +221,8 @@ def main():
         y_train = split["y_train"]
         y_test = split["y_test"]
 
-        train_df = split["train_df"].dropna()
-        test_df = split["test_df"].dropna()
-
-        # recreate feature matrices AFTER cleaning
+        train_df = split["train_df"]
+        test_df = split["test_df"]
 
         X_train_baseline = train_df[baseline_features]
         X_test_baseline = test_df[baseline_features]
@@ -214,11 +233,9 @@ def main():
         y_train = train_df[target]
         y_test = test_df[target]
 
-        
-
         categorical_cols = ["ticker", "subreddit", "day_of_week", "month", "year"]
 
-        X_train_baseline_enc, X_test_baseline_enc, enc_base = (
+        X_train_baseline_enc, X_test_baseline_enc= (
             one_hot_encode_train_test(
                 X_train_baseline,
                 X_test_baseline,
@@ -226,9 +243,7 @@ def main():
             )
         )
 
-
-        # encode full
-        X_train_full_enc, X_test_full_enc, enc_full = (
+        X_train_full_enc, X_test_full_enc= (
             one_hot_encode_train_test(
                 X_train_full,
                 X_test_full,
@@ -236,21 +251,20 @@ def main():
             )
         )
 
-        X_train_baseline_scaled, X_test_baseline_scaled, scaler_baseline = (
+        X_train_baseline_scaled, X_test_baseline_scaled = (
             scale_train_test(
                 X_train_baseline_enc,
                 X_test_baseline_enc
             )
         )
 
-        X_train_full_scaled, X_test_full_scaled, scaler_full = (
+        X_train_full_scaled, X_test_full_scaled = (
             scale_train_test(
                 X_train_full_enc,
                 X_test_full_enc
             )
         )
     
-
         tscv = TimeSeriesSplit(n_splits=5)
         unique_dates = train_df["date"].sort_values().unique()
 
@@ -263,6 +277,9 @@ def main():
             fold_train_df = train_df[train_df["date"].isin(train_dates)]
             fold_val_df   = train_df[train_df["date"].isin(val_dates)]
 
+            fold_train_df = fold_train_df.dropna()
+            fold_val_df = fold_val_df.dropna()
+
             X_fold_train_baseline = fold_train_df[baseline_features]
             X_fold_val_baseline   = fold_val_df[baseline_features]
 
@@ -272,7 +289,7 @@ def main():
             y_fold_train = fold_train_df[target]
             y_fold_val   = fold_val_df[target]
 
-            X_fold_train_baseline_enc, X_fold_val_baseline_enc, fold_enc_base = (
+            X_fold_train_baseline_enc, X_fold_val_baseline_enc = (
                 one_hot_encode_train_test(
                     X_fold_train_baseline,
                     X_fold_val_baseline,
@@ -280,7 +297,7 @@ def main():
                 )
             )
 
-            X_fold_train_full_enc, X_fold_val_full_enc, fold_enc_full = (
+            X_fold_train_full_enc, X_fold_val_full_enc = (
                 one_hot_encode_train_test(
                     X_fold_train_full,
                     X_fold_val_full,
@@ -288,14 +305,14 @@ def main():
                 )
             )
 
-            X_fold_train_baseline_scaled, X_fold_val_baseline_scaled, fold_scaler_base = (
+            X_fold_train_baseline_scaled, X_fold_val_baseline_scaled = (
                 scale_train_test(
                     X_fold_train_baseline_enc,
                     X_fold_val_baseline_enc
                 )
             )
 
-            X_fold_train_full_scaled, X_fold_val_full_scaled, fold_scaler_full = (
+            X_fold_train_full_scaled, X_fold_val_full_scaled = (
                 scale_train_test(
                     X_fold_train_full_enc,
                     X_fold_val_full_enc
@@ -312,17 +329,13 @@ def main():
             )
 
             cv_predictions_storage.append(pd.DataFrame({
-
                 "date": fold_val_df["date"].values,
                 "ticker": fold_val_df["ticker"].values,
                 "subreddit": fold_val_df["subreddit"].values,
-
                 "actual": y_fold_val.values,
                 "predicted": y_fold_pred_baseline,
-
                 "model": "Linear",
                 "features": "Baseline",
-
                 "fold": fold,
                 "target": target
 
@@ -342,24 +355,16 @@ def main():
                 "date": fold_val_df["date"].values,
                 "ticker": fold_val_df["ticker"].values,
                 "subreddit": fold_val_df["subreddit"].values,
-
                 "actual": y_fold_val.values,
                 "predicted": y_fold_pred_full,
-
                 "model": "Linear",
                 "features": "Sentiment",
-
                 "fold": fold,
                 "target": target
 
             }))
 
-           
-
-            # =========================
-            # LIGHTGBM — BASELINE
-            # =========================
-
+        
             lgb_baseline = lgb.LGBMRegressor(
                 objective="regression",
                 n_estimators=200,
@@ -379,28 +384,17 @@ def main():
                 X_fold_val_baseline_enc
             )
             cv_predictions_storage.append(pd.DataFrame({
-
                 "date": fold_val_df["date"].values,
                 "ticker": fold_val_df["ticker"].values,
                 "subreddit": fold_val_df["subreddit"].values,
-
                 "actual": y_fold_val.values,
                 "predicted": y_fold_pred_lgb_baseline,
-
                 "model": "LightGBM",
                 "features": "Baseline",
-
                 "fold": fold,
                 "target": target
-
             }))
             
-
-
-            # =========================
-            # LIGHTGBM — FULL (sentiment)
-            # =========================
-
             lgb_full = lgb.LGBMRegressor(
                 objective="regression",
                 n_estimators=200,
@@ -421,7 +415,6 @@ def main():
             )
 
             cv_predictions_storage.append(pd.DataFrame({
-
                 "date": fold_val_df["date"].values,
                 "ticker": fold_val_df["ticker"].values,
                 "subreddit": fold_val_df["subreddit"].values,
@@ -437,44 +430,14 @@ def main():
 
             }))
 
-            # R2
-            lgb_r2_baseline = r2_score(y_fold_val, y_fold_pred_lgb_baseline)
-            lgb_r2_full = r2_score(y_fold_val, y_fold_pred_lgb_full)
-
-            # RMSE
-            lgb_rmse_baseline = np.sqrt(mean_squared_error(y_fold_val, y_fold_pred_lgb_baseline))
-            lgb_rmse_full = np.sqrt(mean_squared_error(y_fold_val, y_fold_pred_lgb_full))
-
-            # Directional Accuracy
-            lgb_da_baseline = np.mean(
-                np.sign(y_fold_val) == np.sign(y_fold_pred_lgb_baseline)
-            )
-
-            lgb_da_full = np.mean(
-                np.sign(y_fold_val) == np.sign(y_fold_pred_lgb_full)
-            )
-
         cv_predictions_df = pd.concat(cv_predictions_storage, ignore_index=True)
-
+        os.makedirs(os.path.dirname(PATH_CV[target]), exist_ok=True)
         cv_predictions_df.to_csv(
-            os.path.join(CV_DIR, f"{target}_cv_predictions.csv"),
+            PATH_CV[target],
             index=False
         )
 
-        
-        # =====================================
-        # FINAL MODEL — TRAIN ON FULL TRAIN DATA
-        # =====================================
-
-        # =====================================
-        # FINAL MODELS — TRAIN ALL 4 MODELS
-        # =====================================
-
         pred_df = test_df[["date", "ticker", "subreddit"]].copy()
-
-        # -------------------------
-        # Linear — Baseline
-        # -------------------------
 
         lr_baseline = LinearRegression()
         lr_baseline.fit(X_train_baseline_scaled, y_train)
@@ -483,22 +446,12 @@ def main():
             lr_baseline.predict(X_test_baseline_scaled)
         )
 
-
-        # -------------------------
-        # Linear — Sentiment
-        # -------------------------
-
         lr_sentiment = LinearRegression()
         lr_sentiment.fit(X_train_full_scaled, y_train)
 
         pred_df[f"Linear_Sentiment_predicted_{target}"] = (
             lr_sentiment.predict(X_test_full_scaled)
         )
-
-
-        # -------------------------
-        # LightGBM — Baseline
-        # -------------------------
 
         lgb_baseline = lgb.LGBMRegressor(
             objective="regression",
@@ -515,12 +468,6 @@ def main():
         pred_df[f"LGBM_Baseline_predicted_{target}"] = (
             lgb_baseline.predict(X_test_baseline_enc)
         )
-
-
-        # -------------------------
-        # LightGBM — Sentiment
-        # -------------------------
-
         lgb_sentiment = lgb.LGBMRegressor(
             objective="regression",
             n_estimators=200,
@@ -537,21 +484,8 @@ def main():
             lgb_sentiment.predict(X_test_full_enc)
         )
 
-
-        # -------------------------
-        # Actual values
-        # -------------------------
-
         pred_df[f"actual_{target}"] = y_test.values
-
-
-        # store
         all_test_predictions.append(pred_df)
-
-
-    # =====================================
-    # MERGE AND SAVE ALL TEST PREDICTIONS
-    # =====================================
 
     final_predictions = reduce(
         lambda left, right: pd.merge(left, right, on=["date", "ticker", "subreddit"]),
@@ -560,13 +494,12 @@ def main():
 
     final_predictions = final_predictions.sort_values(["date", "ticker"])
 
+    os.makedirs(os.path.dirname(PATH_TEST), exist_ok=True)
     final_predictions.to_csv(
-        os.path.join(CV_DIR, "../test_set_predictions.csv"),
+        PATH_TEST,
         index=False
     )
-
-
-            
+      
 
 if __name__ == "__main__":
     main()
